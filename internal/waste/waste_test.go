@@ -229,6 +229,37 @@ func TestMemoryHolderActsBeyondDeadband(t *testing.T) {
 	}
 }
 
+// TestMemoryHolderGrowthAndShrinkConsistency checks that HeldBytes(), len(buf),
+// and cap(buf) stay equal across repeated grow and shrink steps.
+func TestMemoryHolderGrowthAndShrinkConsistency(t *testing.T) {
+	h := NewMemoryHolder(nil)
+	steps := []int{
+		16 * mib,
+		32 * mib, // +16 MiB (> deadband)
+		48 * mib, // +16 MiB (previously triggered 2x geometric cap doubling to 64 MiB)
+		64 * mib, // +16 MiB
+		80 * mib, // +16 MiB (previously doubled to 128 MiB)
+		40 * mib, // shrink
+		60 * mib, // incremental grow after shrink (previously doubled to 80 MiB)
+		20 * mib, // shrink
+		40 * mib, // incremental grow
+		0,        // full release
+	}
+
+	for i, want := range steps {
+		h.Adjust(uint64(want))
+		if got := h.HeldBytes(); got != want {
+			t.Fatalf("step %d (Adjust(%d)): HeldBytes() = %d, want %d", i, want, got, want)
+		}
+		if got := len(h.buf); got != want {
+			t.Fatalf("step %d (Adjust(%d)): len(buf) = %d, want %d", i, want, got, want)
+		}
+		if got := cap(h.buf); got != want {
+			t.Fatalf("step %d (Adjust(%d)): cap(buf) = %d, want %d", i, want, got, want)
+		}
+	}
+}
+
 // TestMemoryHolderDeadbandScales asserts the dead-band grows with the amount
 // held so a large target is not churned by proportionally larger noise.
 func TestMemoryHolderDeadbandScales(t *testing.T) {

@@ -329,7 +329,7 @@ Go runtime happened to collect and scavenge it. Two consequences compounded:
   needs old + new.
 - **Grow** now returns the replaced array's pages to the OS immediately after the
   swap, closing the residual half of the loop.
-- Growth uses geometric capacity so incremental growth stops reallocating.
+- Growth allocates the exact target size (`cap == len`) so Go does not reserve extra memory outside `HeldBytes()`.
 - `pageSize` is taken from `os.Getpagesize()` instead of a hard-coded 4096.
 - `clampToInt` prevents `int` overflow when clamping huge targets on 32-bit.
 
