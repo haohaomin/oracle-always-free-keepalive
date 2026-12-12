@@ -141,18 +141,10 @@ func (h *MemoryHolder) Adjust(want uint64) {
 
 // growLocked grows the buffer to target. Growth only happens when organic usage
 // fell, i.e. while memory is plentiful, so a brief old+new overlap is safe.
+// Allocate exact capacity (cap == len == target) so Go does not reserve extra
+// memory beyond what h.held tracks.
 func (h *MemoryHolder) growLocked(target int) {
-	// Geometric capacity keeps incremental growth from reallocating each tick.
-	newCap := cap(h.buf)
-	if newCap < target {
-		if newCap == 0 {
-			newCap = target
-		}
-		for newCap < target {
-			newCap *= 2
-		}
-	}
-	buf := make([]byte, target, newCap)
+	buf := make([]byte, target)
 	// The buffer is filler only; no need to copy previous contents.
 	touchPages(buf)
 	h.log.Debug("grew held memory", "from_bytes", h.held, "to_bytes", target)
